@@ -47,7 +47,8 @@ class AlertsBackupRenameE2ETest : E2EBase() {
     fun `quitar de Inicio el aviso de dias sin pagar - vuelve a Inicio si se suma otro dia`() {
         loginAdmin()
         addMoto("Moto 1", "ABC123", "Juan")
-        payOn("ABC123", d(-5), d(-4), d(-2), d(-1))
+        // También hoy pagado: así el día sin pagar más reciente es el -3 (después de las 17:00 hoy contaría)
+        payOn("ABC123", d(-5), d(-4), d(-2), d(-1), today)
         var st = await("falta -3") { s -> d(-3) in s.missedByPlaca["ABC123"].orEmpty() }
         val alerta = st.urgentAlerts.first { it.id == "faltas_ABC123" }
         vm.hideAlertFromHome(alerta)

@@ -39,7 +39,8 @@ class MissedPaymentsTest {
     @Test
     fun `como maximo 60 dias hacia atras`() {
         val faltas = MissedPayments.missedDays(hoy, 18, "2025-01-01", "2025-01-01", null, emptySet())
-        assertEquals(MissedPayments.MAX_DIAS, faltas.size)
+        // 60 días hacia atrás, sin contar domingos
+        assertEquals(laborablesEntre(FleetDates.plus(hoy, days = -(MissedPayments.MAX_DIAS - 1))!!, hoy), faltas.size)
         assertEquals(hoy, faltas.last())
     }
 
@@ -89,14 +90,15 @@ class MissedPaymentsTest {
     fun `fecha elegida por el dueno manda sobre la automatica`() {
         // Control automático desde el 12, pero el dueño eligió avisar desde el 1
         val f = MissedPayments.missedDays(hoy, 10, "2026-01-01", "2026-11-12", "2026-11-12", setOf("2026-11-05"), avisarDesde = "2026-11-01")
-        assertEquals(12, f.size) // del 1 al 13 menos el 5
-        assertEquals("2026-11-01", f.first())
+        assertEquals(10, f.size) // del 1 al 13 menos el 5 y los domingos 1 y 8
+        assertEquals("2026-11-02", f.first())
     }
 
     @Test
     fun `fecha elegida como maximo 6 meses atras`() {
         val f = MissedPayments.missedDays(hoy, 10, "", "", null, emptySet(), avisarDesde = "2025-01-01")
-        assertEquals(MissedPayments.MAX_DIAS_ELEGIDO - 1, f.size) // hasta ayer
+        // hasta ayer, sin domingos
+        assertEquals(laborablesEntre(FleetDates.plus(hoy, days = -(MissedPayments.MAX_DIAS_ELEGIDO - 1))!!, FleetDates.plus(hoy, days = -1)!!), f.size)
     }
 
     @Test

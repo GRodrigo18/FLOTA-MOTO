@@ -91,6 +91,15 @@ el ingreso se bloquea 30 segundos.
 - Se pide el permiso de notificaciones (Android 13+) al ingresar, y se programan los dos avisos
   diarios automáticamente.
 
+## Cambios de la versión 1.10 (7 dic 2026)
+
+- **Domingos sin cobro:** los choferes pagan de lunes a sábado. Los domingos nunca salen como días sin pagar
+  ni en la campana; Inicio y Pagos lo indican ese día.
+- **Historial del taller ordenado:** en Taller › Trabajos, «Por mes» muestra el mes agrupado por moto
+  («Moto 1: se hizo esto y esto», con fecha y total), y tocando una moto se ve TODO su historial por mes
+  (el más reciente primero), ordenado por fecha.
+- Guía de novedades con estos dos cambios.
+
 ## Cambios de la versión 1.9 (26 nov 2026) — revisión final
 
 - Al registrar o editar una moto ya se puede escribir el **chofer y su teléfono**.

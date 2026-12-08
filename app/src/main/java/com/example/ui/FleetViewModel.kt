@@ -2365,7 +2365,7 @@ data class Tuple7<A, B, C, D, E, F, G>(val v1: A, val v2: B, val v3: C, val v4: 
  * 14 = v1.4, 15 = v1.5); en modo novedades se muestran los pasos con since > versión vista.
  */
 object TourNews {
-    const val CURRENT_VERSION = 18
+    const val CURRENT_VERSION = 19
     const val KEY_SEEN_VERSION = "tour_news_seen_version"
     const val KEY_TOUR_DONE = "has_completed_interactive_tour_v2"
     const val OLD_KEY_V14_SEEN = "tour_news_v14_seen"

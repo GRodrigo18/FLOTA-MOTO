@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.example.util.MaintenanceHistory
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +108,8 @@ fun WorkshopScreen(
     val oilStock = oilItem?.stock ?: 0
     val oilPrice = oilItem?.precioUnitario ?: 25.0
     var tallerTab by remember { mutableIntStateOf(0) }
+    // Historial: null = "Por mes" (agrupado por moto); una placa = todo el historial de esa moto por mes
+    var historialMoto by remember { mutableStateOf<String?>(null) }
     var showSendDialog by remember { mutableStateOf(false) }
     var recordToDelete by remember { mutableStateOf<DetailedMaintenanceEntity?>(null) }
 
@@ -363,54 +368,100 @@ fun WorkshopScreen(
                 }
             }
 
-            // HISTORIAL DE MANTENIMIENTOS DETALLADOS REGISTRADOS - FILTRADOS POR MES SELECCIONADO
-            val monthMaintenances = state.detailedMaintenances.filter { it.mesAno == state.selectedMonth }
+            // HISTORIAL DE MANTENIMIENTOS (pedido del 29 nov):
+            // - "Por mes": el mes elegido arriba, agrupado POR MOTO y cada moto con sus trabajos por fecha.
+            // - Una moto: todo su historial agrupado POR MES (el más reciente primero), por fecha dentro del mes.
+            val placasFlota = state.units.map { it.placa }
+            val motosConHistorial = MaintenanceHistory.byMoto(state.detailedMaintenances, placasFlota)
+            val motoElegida = historialMoto?.takeIf { p -> motosConHistorial.any { it.placa == p } }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            item(key = "historial_header") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Historial: ${formatMonthDisplay(state.selectedMonth)}",
+                        text = "Historial de mantenimientos",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     )
-                    Text(
-                        text = "${monthMaintenances.size} servicios",
-                        fontSize = AppText.Body,
-                        color = CyanAccent,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = motoElegida == null,
+                            onClick = { historialMoto = null },
+                            label = { Text("Por mes", fontSize = AppText.Small, maxLines = 1) },
+                            modifier = Modifier.testTag("historial_por_mes")
+                        )
+                        motosConHistorial.forEach { g ->
+                            FilterChip(
+                                selected = motoElegida == g.placa,
+                                onClick = { historialMoto = g.placa },
+                                label = { Text(g.nombreMoto, fontSize = AppText.Small, maxLines = 1) },
+                                modifier = Modifier.testTag("historial_moto_${g.placa}")
+                            )
+                        }
+                    }
                 }
             }
 
-            if (monthMaintenances.isEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, SurfaceBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "No hay registros de mantenimientos en ${formatMonthDisplay(state.selectedMonth)}. Utiliza las flechas arriba para ver otros meses.",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.padding(16.dp)
-                        )
+            if (motoElegida == null) {
+                val monthMaintenances = state.detailedMaintenances.filter { MaintenanceHistory.monthKey(it) == state.selectedMonth }
+                val grupos = MaintenanceHistory.byMoto(monthMaintenances, placasFlota)
+                item(key = "historial_mes_titulo") {
+                    HistoryGroupHeader(
+                        title = formatMonthDisplay(state.selectedMonth),
+                        count = monthMaintenances.size,
+                        total = monthMaintenances.sumOf { it.costoTotal },
+                        big = true
+                    )
+                }
+                if (monthMaintenances.isEmpty()) {
+                    item(key = "historial_vacio") {
+                        HistoryEmpty("No hay mantenimientos en ${formatMonthDisplay(state.selectedMonth)}. Usa las flechas de arriba para ver otros meses, o toca una moto para ver todo su historial.")
+                    }
+                } else {
+                    grupos.forEach { g ->
+                        item(key = "hm_${g.placa}") {
+                            HistoryGroupHeader(
+                                title = "${g.nombreMoto} (${g.placa})",
+                                count = g.records.size,
+                                total = g.total,
+                                onClick = { historialMoto = g.placa }
+                            )
+                        }
+                        items(g.records, key = { it.id }) { record ->
+                            DetailedMaintenanceCard(
+                                record = record,
+                                onDelete = if (state.isAdmin) ({ recordToDelete = record }) else null,
+                                showMoto = false
+                            )
+                        }
                     }
                 }
             } else {
-                items(monthMaintenances, key = { it.id }) { record ->
-                    DetailedMaintenanceCard(
-                        record = record,
-                        onDelete = if (state.isAdmin) ({ recordToDelete = record }) else null
+                val g = motosConHistorial.first { it.placa == motoElegida }
+                val meses = MaintenanceHistory.byMonth(g.records)
+                item(key = "historial_moto_titulo") {
+                    HistoryGroupHeader(
+                        title = "${g.nombreMoto} (${g.placa})",
+                        count = g.records.size,
+                        total = g.total,
+                        big = true
                     )
+                }
+                meses.forEach { m ->
+                    item(key = "hmes_${m.mesAno}") {
+                        HistoryGroupHeader(title = formatMonthDisplay(m.mesAno), count = m.records.size, total = m.total)
+                    }
+                    items(m.records, key = { it.id }) { record ->
+                        DetailedMaintenanceCard(
+                            record = record,
+                            onDelete = if (state.isAdmin) ({ recordToDelete = record }) else null,
+                            showMoto = false
+                        )
+                    }
                 }
             }
         } else {
@@ -718,7 +769,13 @@ fun WorkshopScreen(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun DetailedMaintenanceCard(record: DetailedMaintenanceEntity, onDelete: (() -> Unit)? = null) {
+private fun DetailedMaintenanceCard(
+    record: DetailedMaintenanceEntity,
+    onDelete: (() -> Unit)? = null,
+    /** false dentro del grupo de una moto: el título es el trabajo (la moto ya está en el encabezado). */
+    showMoto: Boolean = true
+) {
+    val fechaBonita = MaintenanceHistory.dateKey(record).let { com.example.util.FleetDates.pretty(it) }
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
@@ -738,7 +795,7 @@ private fun DetailedMaintenanceCard(record: DetailedMaintenanceEntity, onDelete:
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = record.nombreMoto,
+                        text = if (showMoto) record.nombreMoto else record.tipoTrabajo.ifEmpty { "Mantenimiento" },
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -749,7 +806,7 @@ private fun DetailedMaintenanceCard(record: DetailedMaintenanceEntity, onDelete:
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(
+                    if (showMoto) Text(
                         text = "(${record.unitPlaca})",
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -777,7 +834,7 @@ private fun DetailedMaintenanceCard(record: DetailedMaintenanceEntity, onDelete:
             Spacer(modifier = Modifier.height(4.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    if (showMoto) Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = BrightAccentBg
                     ) {
@@ -791,7 +848,7 @@ private fun DetailedMaintenanceCard(record: DetailedMaintenanceEntity, onDelete:
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = record.fecha,
+                        text = fechaBonita,
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium
@@ -1023,6 +1080,57 @@ private fun InventoryItemCard(
                 }
             }
         }
+    }
+}
+
+/** Título de un grupo del historial: "Moto 1 (ABC123)   2 servicios • S/ 180.00". */
+@Composable
+private fun HistoryGroupHeader(title: String, count: Int, total: Double, big: Boolean = false, onClick: (() -> Unit)? = null) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (big) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else CyanAccent.copy(alpha = 0.10f),
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (big) AppText.Heading else AppText.Body,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "$count ${if (count == 1) "servicio" else "servicios"} • S/ ${"%.2f".format(total)}",
+                fontSize = AppText.Small,
+                fontWeight = FontWeight.Bold,
+                color = CyanAccent,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryEmpty(text: String) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, SurfaceBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.padding(16.dp)
+        )
     }
 }
 

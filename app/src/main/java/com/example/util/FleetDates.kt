@@ -145,6 +145,15 @@ object FleetDates {
     private val MESES_CORTOS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic")
 
     /** Fecha para mostrar: "2026-11-05" → "05 nov 2026". Si no es una fecha válida, se devuelve tal cual. */
+    /** ¿Es domingo? (los choferes no pagan cuota los domingos). */
+    fun isSunday(date: String): Boolean {
+        val n = normalize(date) ?: return false
+        val c = java.util.Calendar.getInstance()
+        c.clear()
+        c.set(n.substring(0, 4).toInt(), n.substring(5, 7).toInt() - 1, n.substring(8, 10).toInt())
+        return c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY
+    }
+
     fun pretty(date: String): String {
         val n = normalize(date) ?: return date
         val m = n.substring(5, 7).toInt()

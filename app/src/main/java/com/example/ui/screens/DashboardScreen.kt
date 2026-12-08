@@ -270,7 +270,11 @@ private fun TodayCollectionCard(
         ) {
             Text("Hola, $userName", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Cobros de hoy", style = MaterialTheme.typography.titleSmall, color = CyanAccent)
+            Text(
+                if (com.example.util.FleetDates.isSunday(com.example.util.FleetDates.today())) "Hoy es domingo: no se cobra cuota" else "Cobros de hoy",
+                style = MaterialTheme.typography.titleSmall,
+                color = CyanAccent
+            )
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$pagados de $total", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))

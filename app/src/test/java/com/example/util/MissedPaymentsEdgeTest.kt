@@ -30,8 +30,8 @@ class MissedPaymentsEdgeTest {
     @Test
     fun `ventana de 60 dias - antes de las 17 son 59 dias hasta ayer`() {
         val f = MissedPayments.missedDays(hoy, 10, "2020-01-01", "2020-01-01", null, emptySet())
-        assertEquals(59, f.size)
-        assertEquals("2026-09-16", f.first()) // hoy - 59
+        assertEquals(laborablesEntre("2026-09-16", "2026-11-13"), f.size) // sin domingos
+        assertEquals("2026-09-16", f.first()) // hoy - 59 (miércoles)
         assertEquals("2026-11-13", f.last())
     }
 
@@ -112,9 +112,11 @@ class MissedPaymentsEdgeTest {
             for (dia in listOf("2026-03-20", "2026-04-20", "2026-09-30", "2026-10-20", "2026-11-14")) {
                 val f = MissedPayments.missedDays(dia, 10, "2025-01-01", "2025-01-01", null, emptySet())
                 // Sin días repetidos ni saltados
-                assertEquals("zona $zona hoy $dia", 59, f.size)
+                val desde = FleetDates.plus(dia, days = -59)!!
+                val ayer = FleetDates.plus(dia, days = -1)!!
+                assertEquals("zona $zona hoy $dia", laborablesEntre(desde, ayer), f.size)
                 assertEquals("zona $zona hoy $dia", f.size, f.toSet().size)
-                assertEquals("zona $zona hoy $dia", FleetDates.plus(dia, days = -1), f.last())
+                assertEquals("zona $zona hoy $dia", laborables(listOf(FleetDates.plus(dia, days = -2)!!, ayer)).last(), f.last())
             }
             assertEquals("zona $zona: 2026-09-06 debe existir", "2026-09-06", FleetDates.normalize("2026-09-06"))
         }
@@ -179,7 +181,8 @@ class MissedPaymentsEdgeTest {
         // con el mismo contrato. El VM, al quedar inactiva, anula sus días sin pagar pendientes
         // (los marca "Anulado (inactiva)") y al volver excusa desde el día en que paró hasta ayer.
         val pendientesAlInactivar = MissedPayments.missedDays("2026-11-06", 10, "2026-10-01", "2026-11-01", null, emptySet())
-        assertEquals(listOf("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"), pendientesAlInactivar)
+        // El 1 de noviembre es domingo: no se cobra
+        assertEquals(listOf("2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"), pendientesAlInactivar)
         val excusados = pendientesAlInactivar + MissedPayments.daysToExcuse("2026-11-06", "2026-11-13", pendientesAlInactivar.toSet())
         val faltas = MissedPayments.missedDays(hoy, 10, "2026-10-01", "2026-11-01", null, excusados.toSet())
         assertEquals("al quedar inactiva sus deudas debían desaparecer", emptyList<String>(), faltas)

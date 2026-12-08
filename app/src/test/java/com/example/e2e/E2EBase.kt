@@ -36,10 +36,25 @@ abstract class E2EBase {
     protected val prefs get() = app.getSharedPreferences("moto_flota_prefs", Context.MODE_PRIVATE)
 
     protected val today: String get() = FleetDates.today()
-    protected fun d(offset: Int): String = FleetDates.plus(today, days = offset)!!
+    /**
+     * Fechas de las pruebas. Hacia atrás (offset negativo) se cuentan DÍAS DE COBRO (lunes a sábado):
+     * d(-1) es el último día de cobro antes de hoy, d(-2) el anterior... Los domingos no se cobran
+     * (pedido del 29 nov), así las pruebas valen cualquier día de la semana. Hacia adelante, días normales.
+     */
+    protected fun d(offset: Int): String {
+        if (offset >= 0) return FleetDates.plus(today, days = offset)!!
+        var x = today
+        var faltan = -offset
+        while (faltan > 0) {
+            x = FleetDates.plus(x, days = -1)!!
+            if (!FleetDates.isSunday(x)) faltan--
+        }
+        return x
+    }
 
-    /** Hoy ya cuenta como día sin pagar desde las 17:00. */
-    protected val todayCounts: Boolean get() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= MissedPayments.HORA_CIERRE
+    /** Hoy ya cuenta como día sin pagar desde las 17:00 (y nunca si hoy es domingo). */
+    protected val todayCounts: Boolean
+        get() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= MissedPayments.HORA_CIERRE && !FleetDates.isSunday(today)
 
     @Before
     fun baseSetUp() {
@@ -156,12 +171,12 @@ abstract class E2EBase {
         }
     }
 
-    /** Fechas de [from] a [to] (incluidas). */
+    /** Días de cobro (sin domingos) de [from] a [to] (incluidos). */
     protected fun range(from: String, to: String): List<String> {
         val out = mutableListOf<String>()
         var x = from
         while (x <= to) {
-            out += x
+            if (!FleetDates.isSunday(x)) out += x
             x = FleetDates.plus(x, days = 1)!!
         }
         return out

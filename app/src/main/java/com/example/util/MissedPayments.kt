@@ -6,6 +6,7 @@ package com.example.util
  *
  * Un día cuenta como resuelto si tiene un pago, o si se marcó "No trabajó" (taller, moto parada,
  * descanso): esos días se guardan como un registro de cobro con pagado = false y monto 0.
+ * Los DOMINGOS no se cobra (los choferes pagan de lunes a sábado): nunca son días sin pagar.
  */
 object MissedPayments {
 
@@ -61,7 +62,7 @@ object MissedPayments {
         val out = mutableListOf<String>()
         var d = inicio
         while (d <= fin) {
-            if (d !in registradas) out.add(d)
+            if (d !in registradas && !FleetDates.isSunday(d)) out.add(d)
             d = FleetDates.plus(d, days = 1) ?: break
         }
         return out
@@ -81,7 +82,8 @@ object MissedPayments {
         val out = mutableListOf<String>()
         var d = a
         while (d <= b) {
-            if (d !in registradas) out.add(d)
+            // Domingo no se cobra: no hace falta marcarlo "No trabajó"
+            if (d !in registradas && !FleetDates.isSunday(d)) out.add(d)
             d = FleetDates.plus(d, days = 1) ?: break
         }
         return out

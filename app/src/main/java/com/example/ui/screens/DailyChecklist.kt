@@ -231,6 +231,13 @@ internal fun DailyChecklistTabContent(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
+                            if (com.example.util.FleetDates.isSunday(state.selectedDate)) {
+                                Text(
+                                    text = "Domingo: los choferes no pagan. No cuenta como día sin pagar.",
+                                    fontSize = AppText.Small,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(

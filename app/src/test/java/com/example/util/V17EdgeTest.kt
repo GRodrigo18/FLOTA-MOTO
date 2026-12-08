@@ -35,26 +35,26 @@ class V17EdgeTest {
         val auto = MissedPayments.missedDays(hoy, 10, "", dia(-3), null, emptySet())
         val basura = MissedPayments.missedDays(hoy, 10, "", dia(-3), null, emptySet(), avisarDesde = "no-es-fecha")
         assertEquals(auto, basura)
-        assertEquals(3, auto.size)
+        assertEquals(laborables(listOf(dia(-3), dia(-2), dia(-1))), auto)
     }
 
     @Test
     fun `fecha elegida en formato dd-MM-yyyy se acepta`() {
         val f = MissedPayments.missedDays(hoy, 10, "", hoy, null, emptySet(), avisarDesde = "20/11/2026")
-        assertEquals(listOf("2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23"), f)
+        assertEquals(listOf("2026-11-20", "2026-11-21", "2026-11-23"), f) // el 22 es domingo
     }
 
     @Test
     fun `fecha elegida posterior a la automatica deja de avisar los dias viejos`() {
         // Automático desde hace 10 días; el dueño elige desde hace 2 días
         val f = MissedPayments.missedDays(hoy, 10, "", dia(-10), dia(-10), emptySet(), avisarDesde = dia(-2))
-        assertEquals(listOf(dia(-2), dia(-1)), f)
+        assertEquals(laborables(listOf(dia(-2), dia(-1))), f)
     }
 
     @Test
     fun `tope exacto de 183 dias`() {
         val justo = MissedPayments.missedDays(hoy, 17, "", "", null, emptySet(), avisarDesde = dia(-(MissedPayments.MAX_DIAS_ELEGIDO - 1)))
-        assertEquals(MissedPayments.MAX_DIAS_ELEGIDO, justo.size)
+        assertEquals(laborablesEntre(dia(-(MissedPayments.MAX_DIAS_ELEGIDO - 1)), hoy), justo.size)
         val masAtras = MissedPayments.missedDays(hoy, 17, "", "", null, emptySet(), avisarDesde = dia(-400))
         assertEquals(justo, masAtras)
         assertEquals(dia(-(MissedPayments.MAX_DIAS_ELEGIDO - 1)), masAtras.first())
@@ -68,13 +68,13 @@ class V17EdgeTest {
             avisarDesde = mapOf("A" to dia(-2), "ZZZ" to dia(-30))
         )
         assertEquals(setOf("A"), m.keys)
-        assertEquals(listOf(dia(-2), dia(-1)), m["A"])
+        assertEquals(laborables(listOf(dia(-2), dia(-1))), m["A"])
     }
 
     @Test
     fun `marcar todos No trabajo resuelve todas las faltas`() {
         val faltas = MissedPayments.missedDays(hoy, 10, "", "", null, emptySet(), avisarDesde = dia(-90))
-        assertEquals(90, faltas.size)
+        assertEquals(laborablesEntre(dia(-90), dia(-1)), faltas.size)
         val despues = MissedPayments.missedDays(hoy, 10, "", "", null, faltas.toSet(), avisarDesde = dia(-90))
         assertTrue(despues.isEmpty())
     }
@@ -91,7 +91,7 @@ class V17EdgeTest {
         val excusados = MissedPayments.daysToExcuse(inicioTaller, ayer, emptySet())
         val faltas = MissedPayments.missedDays(hoy, 10, "", "", null, excusados.toSet(), avisarDesde = dia(-150))
         // Solo deben quedar los días ANTES del taller (de hace 150 a hace 101)
-        assertEquals(50, faltas.size)
+        assertEquals(laborablesEntre(dia(-150), dia(-101)), faltas.size)
         assertTrue(faltas.all { it < inicioTaller })
     }
 

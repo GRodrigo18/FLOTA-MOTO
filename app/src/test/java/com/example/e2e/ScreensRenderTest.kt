@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import com.example.util.FleetDates
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
@@ -119,7 +121,7 @@ class ScreensRenderTest : E2EBase() {
         showApp()
 
         tab(0)
-        assertText("Hola, Rosa Quispe", "Cobros de hoy", "No pagó")
+        assertText("Hola, Rosa Quispe", if (FleetDates.isSunday(today)) "Hoy es domingo: no se cobra cuota" else "Cobros de hoy", "No pagó")
         shot("01_inicio")
 
         tab(1)
@@ -148,6 +150,38 @@ class ScreensRenderTest : E2EBase() {
 
         tab(4)
         shot("06_taller")
+    }
+
+    @Test
+    fun `historial del taller por moto y por mes`() {
+        populate()
+        val mesPasado = FleetDates.plus(today, months = -1)!!
+        fun trabajo(placa: String, tipo: String, fecha: String, costo: Double) {
+            vm.registerDetailedMaintenance(
+                unit = unit(placa), tipoTrabajo = tipo, detallesDescripcion = "", costoTrabajo = costo,
+                fecha = fecha, costoGeneral = costo
+            )
+        }
+        trabajo("XYZ789", "Frenos", d(-2), 45.0)
+        trabajo("ABC123", "Mantenimiento General", d(-3), 60.0)
+        trabajo("ABC123", "Caña", today, 80.0)
+        trabajo("ABC123", "Planchado", mesPasado, 120.0)
+        await("4 trabajos") { it.detailedMaintenances.size == 4 }
+        vm.setSelectedMonth(today.substring(0, 7))
+        showApp()
+        tab(4)
+        compose.onAllNodes(verticalList).onFirst().performScrollToNode(hasText("Moto 2 (XYZ789)", substring = true))
+        compose.waitForIdle()
+        shot("13_taller_historial_mes")
+        assertText("Moto 2 (XYZ789)", "1 servicio")
+
+        // Toda la historia de Moto 1, por mes
+        compose.onNodeWithTag("historial_moto_ABC123").performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(verticalList).onFirst().performScrollToNode(hasText("Caña", substring = true))
+        compose.waitForIdle()
+        assertText("Moto 1 (ABC123)", "servicios")
+        shot("14_taller_historial_moto")
     }
 
     @Test

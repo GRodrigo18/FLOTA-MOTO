@@ -117,6 +117,8 @@ internal val ALL_TOUR_STEPS = listOf(
     TourStep(2, "fleet_unit_first", "En la moto, «Pagos»: elige desde qué fecha quieres que te avise los pagos", since = 17),
     TourStep(null, "bell", "Todo va a la campana, también las copias de seguridad pendientes", since = 17),
     TourStep(1, "debts_tab", "En Deudas: «Cuotas sin pagar» con las fechas que debe cada moto", since = 18),
+    TourStep(4, "", "Taller › Historial: cada moto con sus arreglos por fecha; toca una moto para ver todos sus meses", since = 19),
+    TourStep(1, "", "Los domingos no se cobra: nunca salen como días sin pagar", since = 19),
     TourStep(null, "menu", "Usuarios, copias y más")
 )
 
